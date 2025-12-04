@@ -4,6 +4,10 @@ import ArgmaxSDK
 import Argmax
 import WhisperKit
 import CoreAudio
+import Starscream
+
+import AVFAudio
+
 #if os(iOS)
 import ActivityKit
 #endif
@@ -187,7 +191,9 @@ class StreamViewModel: ObservableObject {
         guard let transcriber = sdkCoordinator.liveTranscriber else {
             throw WhisperError.transcriptionFailed("No transcriber found")
         }
-        
+
+        setupDeepgram()
+
         
         // Initialize UI state for all streams in one MainActor call to avoid animation stutter
         await MainActor.run {
@@ -235,18 +241,30 @@ class StreamViewModel: ObservableObject {
                             Logging.debug("Device ID: \(String(describing: deviceID))")
                         }
                     }
-                    
+
                     try await transcriber.registerStream(
                         streamSource: src,
                         options: options
                     ) { [weak self] audioData in
+                        // aiai here is the audio data
+                        if let self, self.isDeepgramMode {
+                            await self.updateDeepgram(with: audioData)
+                            return
+                        }
                         if let src = src as? ArgmaxSource {
                             await self?.updateAudioMetrics(for: src, audioData: audioData)
                         }
                     }
-                    
+
+//                    if self.isDeepgramMode { //aiai
+//                        return
+//                    }
+
                     // Consume transcription results
                     for try await result in try await transcriber.startTranscription(for: src) {
+                        if self.isDeepgramMode == true{
+                            return
+                        }
                         await self.handleResult(result, for: src.id)
                     }
                 } catch {
@@ -262,7 +280,9 @@ class StreamViewModel: ObservableObject {
             
         }
     }
-    
+
+    var isDeepgramMode = true
+
     /// Stops all active transcription streams and cleans up resources
     func stopTranscribing() {
         Task.detached {
@@ -469,6 +489,105 @@ class StreamViewModel: ObservableObject {
         }
     }
     #endif
+
+    // MARK: Deepgram
+    private let jsonDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }()
+
+    let deepgramAPIKey = "Token 501cb84346fc277c0f488b845abccbe9d36ca347"
+    @Published var deepgramText = "" {
+        didSet {
+            // self.currentText = deepgramText
+        }
+    }
+
+    private lazy var socket: Starscream.WebSocket = {
+        let url = URL(string: "wss://api.deepgram.com/v1/listen?encoding=linear16&sample_rate=48000&channels=1&model=nova&smart_format=true&filler_words=true")!
+        var urlRequest = URLRequest(url: url)
+        urlRequest.setValue(deepgramAPIKey, forHTTPHeaderField: "Authorization")
+        return WebSocket(request: urlRequest)
+    }()
+
+    func setupDeepgram() {
+        socket.delegate = self
+        socket.connect()
+    }
+
+    @WebSocketActor
+    func updateDeepgram(with audioData: [Float]) {
+        // print("aiai audioData: \(audioData.count)")
+        let data = self.floatArrayToPCMData(audioData)
+        self.socket.write(data: data)
+//        if let buffer = convertFloatArrayToPCMBuffer(audioData) {
+//            if let data = self.toNSData(buffer: buffer) {
+//                self.socket.write(data: data)
+//            }
+//        } else {
+//            print("error: unable to convert to PCMBuffer")
+//        }
+    }
+
+    private func toNSData(buffer: AVAudioPCMBuffer) -> Data? {
+        let audioBuffer = buffer.audioBufferList.pointee.mBuffers
+        return Data(bytes: audioBuffer.mData!, count: Int(audioBuffer.mDataByteSize))
+    }
+
+    func floatArrayToPCMData(_ floats: [Float]) -> Data {
+        return floats.withUnsafeBufferPointer { bufferPtr in
+            Data(buffer: bufferPtr)
+        }
+    }
+
+    // Source - https://stackoverflow.com/a
+    // Posted by sbooth, modified by community. See post 'Timeline' for change history
+    // Retrieved 2025-12-04, License - CC BY-SA 4.0
+    func convertFloatArrayToPCMBuffer(_ floats: [Float]) -> AVAudioPCMBuffer? {
+        let frameLength = AVAudioFrameCount(floats.count)
+
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 16_000,
+            channels: 1,
+            interleaved: false
+        ) else {
+            return nil
+        }
+
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameLength) else {
+            return nil
+        }
+
+        buffer.frameLength = frameLength
+
+        // Copy floats into channel 0
+        if let channelData = buffer.floatChannelData?[0] {
+            _ = floats.withUnsafeBufferPointer {
+                memcpy(channelData, $0.baseAddress!, floats.count * MemoryLayout<Float>.size)
+            }
+        }
+
+        return buffer
+    }
+//    func convertFloatArrayToPCMBuffer(_ inFloats: [Float]) -> AVAudioPCMBuffer {
+//        var floats = inFloats
+//        var buffer: AVAudioPCMBuffer!
+//
+//        _ = floats.withUnsafeMutableBufferPointer { umrbp in
+//            let audioBuffer = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(umrbp.count * MemoryLayout<Float>.size), mData: umrbp.baseAddress)
+//            var bufferList = AudioBufferList(mNumberBuffers: 1, mBuffers: audioBuffer)
+//            let format = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+//                                       sampleRate: Double(16000),
+//                                       channels: AVAudioChannelCount(1),
+//                                       interleaved: false)!
+//            let outputAudioBuffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: &bufferList)!
+//            buffer = outputAudioBuffer
+//            return outputAudioBuffer
+//        }
+////        return buffer
+//    }
 }
 
 enum StreamingError: Error, LocalizedError {
@@ -508,4 +627,60 @@ enum StreamingError: Error, LocalizedError {
             return "The selected audio process '\(processName)' is no longer running. Please select a different process."
         }
     }
+}
+
+extension StreamViewModel: WebSocketDelegate
+{
+    func didReceive(
+        event: Starscream.WebSocketEvent,
+        client: any Starscream.WebSocketClient
+    ) {
+        switch event {
+        case .text(let text):
+            let jsonData = Data(text.utf8)
+            do {
+                let response = try jsonDecoder.decode(DeepgramResponse.self, from: jsonData)
+                let transcript = response.channel.alternatives.first!.transcript
+
+                if !transcript.isEmpty {
+                    print("Trascript: \(transcript)")
+                }
+                if response.isFinal && !transcript.isEmpty {
+                    print("Transcript: \(transcript)")
+                    // updateText(transcript)
+                    deepgramText += " " + transcript
+                }
+            } catch {
+                deepgramText += "Unexpected response: \(text)"
+//                print("aiai text: \(text)")
+//                print("aiai error: \(error)")
+            }
+        case .error(let error):
+            print(error ?? "")
+        default:
+            break
+        }
+    }
+
+// TranscriptionSegments and TranscriptionResult are probably too tied to the WhisperKit
+//    func updateText(_ text: String) {
+//        let transcriptionResult = TranscriptionResult(
+//            text: text,
+//            segments: <#T##[TranscriptionSegment]#>,
+//            language: <#T##String#>,
+//            timings: <#T##TranscriptionTimings#>
+//        )
+//    }
+
+//    func convertTextToResult(_ text: String) -> LiveResult {
+//        let result = TranscriptionResult(from)
+//        LiveResult.confirm(text: text, seconds: .seconds(2), result: result)
+//    }
+
+
+}
+
+
+@globalActor actor WebSocketActor {
+    static let shared = WebSocketActor()
 }

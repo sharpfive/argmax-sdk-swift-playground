@@ -37,6 +37,7 @@
 		74F860942E29A9D20007163C /* ProcessTapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F860932E29A9D20007163C /* ProcessTapper.swift */; };
 		74F860962E2B19060007163C /* CoreAudioUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F860952E2B19060007163C /* CoreAudioUtils.swift */; };
 		74F897792E4F9B130045252E /* TranscriptionModeSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F897782E4F9B130045252E /* TranscriptionModeSelection.swift */; };
+		E784D75E2EE1DEBF00071EA8 /* Starscream in Frameworks */ = {isa = PBXBuildFile; productRef = E784D75D2EE1DEBF00071EA8 /* Starscream */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +147,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7435D4382E4E8673008167D7 /* Argmax in Frameworks */,
+				E784D75E2EE1DEBF00071EA8 /* Starscream in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +313,7 @@
 			name = Playground;
 			packageProductDependencies = (
 				7435D4372E4E8673008167D7 /* Argmax */,
+				E784D75D2EE1DEBF00071EA8 /* Starscream */,
 			);
 			productName = BasicExample;
 			productReference = 167B345E2B05431E0076F261 /* Playground.app */;
@@ -367,6 +370,7 @@
 			mainGroup = 167B34552B05431E0076F261;
 			packageReferences = (
 				7435D4362E4E8673008167D7 /* XCRemoteSwiftPackageReference "argmax-sdk-swift-alpha" */,
+				E784D75C2EE1DEBF00071EA8 /* XCRemoteSwiftPackageReference "Starscream" */,
 			);
 			productRefGroup = 167B345F2B05431E0076F261 /* Products */;
 			projectDirPath = "";
@@ -773,6 +777,14 @@
 				minimumVersion = 1.9.6;
 			};
 		};
+		E784D75C2EE1DEBF00071EA8 /* XCRemoteSwiftPackageReference "Starscream" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/daltoniam/Starscream.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.0.8;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -780,6 +792,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7435D4362E4E8673008167D7 /* XCRemoteSwiftPackageReference "argmax-sdk-swift-alpha" */;
 			productName = Argmax;
+		};
+		E784D75D2EE1DEBF00071EA8 /* Starscream */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E784D75C2EE1DEBF00071EA8 /* XCRemoteSwiftPackageReference "Starscream" */;
+			productName = Starscream;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
