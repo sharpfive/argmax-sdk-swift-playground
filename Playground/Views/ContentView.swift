@@ -245,6 +245,8 @@ struct ContentView: View {
         selectedCategoryId == menu.first(where: { $0.name == MenuItem.stream.name })?.id
     }
 
+    private var isDeepgramMode = true
+
     // MARK: Computed Properties
     
     var decodingOptions: DecodingOptions {
@@ -294,8 +296,12 @@ struct ContentView: View {
         lastConfirmedSegmentEndTime = 0.0
         
         if isStreamMode {
-            streamViewModel.clearAllResults()
-            streamViewModel.stopTranscribing()
+            if isDeepgramMode {
+                transcribeViewModel.deepgramText = ""
+            } else {
+                streamViewModel.clearAllResults()
+                streamViewModel.stopTranscribing()
+            }
         } else {
             // Stop audio processing
             sdkCoordinator.whisperKit?.audioProcessor.stopRecording()
@@ -1916,6 +1922,8 @@ struct ContentView: View {
         }
     }
 
+    var isDeepgram = true
+
     // MARK: - Logic
     func loadModel(_ model: String, redownload: Bool = false) {
         sdkCoordinator.modelDownloadFailed = false // Reset failure state on new attempt
@@ -2075,6 +2083,11 @@ struct ContentView: View {
             currentDecodingLoops += 1
             logTimingsToAnalytics("File")
         }
+    }
+
+    func streamDeepgram() {
+        resetState()
+        transcribeViewModel.setupDeepgram()
     }
 
     func toggleRecording() {
