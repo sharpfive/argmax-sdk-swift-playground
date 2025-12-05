@@ -157,14 +157,33 @@ struct StreamResultLine: View {
 struct StreamResultView: View {
     @EnvironmentObject var streamViewModel: StreamViewModel
     @AppStorage("enableTimestamps") private var enableTimestamps: Bool = true
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let device = streamViewModel.deviceResult {
-                StreamResultLine(result: device)
-            }
-            if let system = streamViewModel.systemResult {
-                StreamResultLine(result: system)
+            // Show Deepgram text if available
+            if !streamViewModel.deepgramText.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Deepgram Transcription")
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .padding(.bottom, 4)
+
+                        Text(streamViewModel.deepgramText)
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Show WhisperKit results
+                if let device = streamViewModel.deviceResult {
+                    StreamResultLine(result: device)
+                }
+                if let system = streamViewModel.systemResult {
+                    StreamResultLine(result: system)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity) // Ensure the root VStack fills all space

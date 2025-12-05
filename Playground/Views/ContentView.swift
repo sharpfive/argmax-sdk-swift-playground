@@ -297,7 +297,7 @@ struct ContentView: View {
         
         if isStreamMode {
             if isDeepgramMode {
-                transcribeViewModel.deepgramText = ""
+                streamViewModel.deepgramText = ""
             } else {
                 streamViewModel.clearAllResults()
                 streamViewModel.stopTranscribing()
@@ -391,32 +391,37 @@ struct ContentView: View {
                                 Button {
                                     let fullTranscript: String
                                     if isStreamMode {
-                                        // Combine streaming results from device and system
-                                        var streamingText: [String] = []
-                                        
-                                        if let device = streamViewModel.deviceResult {
-                                            let deviceSegments = device.confirmedSegments + device.hypothesisSegments
-                                            let deviceText = TranscriptionUtilities.formatSegments(
-                                                deviceSegments,
-                                                withTimestamps: enableTimestamps
-                                            ).joined(separator: " ")
-                                            if !deviceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                                streamingText.append("Device: " + deviceText)
+                                        // Check if using Deepgram
+                                        if !streamViewModel.deepgramText.isEmpty {
+                                            fullTranscript = streamViewModel.deepgramText
+                                        } else {
+                                            // Combine streaming results from device and system
+                                            var streamingText: [String] = []
+
+                                            if let device = streamViewModel.deviceResult {
+                                                let deviceSegments = device.confirmedSegments + device.hypothesisSegments
+                                                let deviceText = TranscriptionUtilities.formatSegments(
+                                                    deviceSegments,
+                                                    withTimestamps: enableTimestamps
+                                                ).joined(separator: " ")
+                                                if !deviceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                                    streamingText.append("Device: " + deviceText)
+                                                }
                                             }
-                                        }
-                                        
-                                        if let system = streamViewModel.systemResult {
-                                            let systemSegments = system.confirmedSegments + system.hypothesisSegments
-                                            let systemText = TranscriptionUtilities.formatSegments(
-                                                systemSegments,
-                                                withTimestamps: enableTimestamps
-                                            ).joined(separator: " ")
-                                            if !systemText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                                streamingText.append("System: " + systemText)
+
+                                            if let system = streamViewModel.systemResult {
+                                                let systemSegments = system.confirmedSegments + system.hypothesisSegments
+                                                let systemText = TranscriptionUtilities.formatSegments(
+                                                    systemSegments,
+                                                    withTimestamps: enableTimestamps
+                                                ).joined(separator: " ")
+                                                if !systemText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                                    streamingText.append("System: " + systemText)
+                                                }
                                             }
+
+                                            fullTranscript = streamingText.joined(separator: "\n")
                                         }
-                                        
-                                        fullTranscript = streamingText.joined(separator: "\n")
                                     } else {
                                         // Use transcribe results
                                         fullTranscript = TranscriptionUtilities.formatSegments(
