@@ -499,11 +499,7 @@ class StreamViewModel: ObservableObject {
     }()
 
     let deepgramAPIKey = "Token 501cb84346fc277c0f488b845abccbe9d36ca347"
-    @Published var deepgramText = "" {
-        didSet {
-            // self.currentText = deepgramText
-        }
-    }
+    @Published var deepgramText = ""
 
     private lazy var socket: Starscream.WebSocket = {
         let url = URL(string: "wss://api.deepgram.com/v1/listen?encoding=linear16&sample_rate=16000&channels=1&model=nova&smart_format=true&filler_words=true")!
