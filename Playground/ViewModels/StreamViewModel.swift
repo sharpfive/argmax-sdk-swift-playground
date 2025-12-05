@@ -247,7 +247,6 @@ class StreamViewModel: ObservableObject {
                         streamSource: src,
                         options: options
                     ) { [weak self] audioData in
-                        // aiai here is the audio data
                         if let self, self.isDeepgramMode {
                             await self.updateDeepgram(with: audioData)
                             return
@@ -257,13 +256,9 @@ class StreamViewModel: ObservableObject {
                         }
                     }
 
-//                    if self.isDeepgramMode { //aiai
-//                        return
-//                    }
-
                     // Consume transcription results
                     for try await result in try await transcriber.startTranscription(for: src) {
-                        if self.isDeepgramMode == true{
+                        if self.isDeepgramMode == true {
                             return
                         }
                         await self.handleResult(result, for: src.id)
@@ -584,38 +579,18 @@ extension StreamViewModel: WebSocketDelegate
                 let transcript = response.channel.alternatives.first!.transcript
 
                 if response.isFinal && !transcript.isEmpty {
-                    print("Transcript: \(transcript)")
-                    // updateText(transcript)
                     deepgramText += " " + transcript
                 }
             } catch {
-                deepgramText += "Unexpected response: \(text)"
-//                print("aiai text: \(text)")
-//                print("aiai error: \(error)")
+                deepgramText += "\n\nUnexpected response: \(text)\n\n"
             }
         case .error(let error):
-            print(error ?? "")
+            deepgramText += "\n\nError: \(String(describing: error))\n\n"
         default:
+            deepgramText += "\n\nUnknown Event: \(event)\n\n"
             break
         }
     }
-
-// TranscriptionSegments and TranscriptionResult are probably too tied to the WhisperKit
-//    func updateText(_ text: String) {
-//        let transcriptionResult = TranscriptionResult(
-//            text: text,
-//            segments: <#T##[TranscriptionSegment]#>,
-//            language: <#T##String#>,
-//            timings: <#T##TranscriptionTimings#>
-//        )
-//    }
-
-//    func convertTextToResult(_ text: String) -> LiveResult {
-//        let result = TranscriptionResult(from)
-//        LiveResult.confirm(text: text, seconds: .seconds(2), result: result)
-//    }
-
-
 }
 
 
