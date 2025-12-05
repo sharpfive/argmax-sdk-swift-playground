@@ -1080,7 +1080,9 @@ struct ContentView: View {
                                     .lineLimit(1)
                                     .contentTransition(.symbolEffect(.replace))
                                     .buttonStyle(BorderlessButtonStyle())
-                                    .disabled(sdkCoordinator.whisperKitModelState != .loaded)
+                                    .disabled(
+                                        sdkCoordinator.whisperKitModelState != .loaded && !isDeepgram
+                                    )
                                     .frame(minWidth: 0, maxWidth: .infinity)
                                     .padding()
 
@@ -1140,7 +1142,9 @@ struct ContentView: View {
                                 }
                                 .contentTransition(.symbolEffect(.replace))
                                 .buttonStyle(BorderlessButtonStyle())
-                                .disabled(sdkCoordinator.whisperKitModelState != .loaded)
+                                .disabled(
+                                    sdkCoordinator.whisperKitModelState != .loaded && !isDeepgramMode
+                                )
                                 .frame(minWidth: 0, maxWidth: .infinity)
 
                                 VStack {
@@ -1974,7 +1978,7 @@ struct ContentView: View {
 
                 if shouldEnableCustomVocabulary && !vocabularySnapshot.isEmpty {
                     do {
-                        try await sdkCoordinator.updateCustomVocabulary(words: vocabularySnapshot)
+                        try sdkCoordinator.updateCustomVocabulary(words: vocabularySnapshot)
                     } catch {
                         Logging.error("Failed to update custom vocabulary after model load: \(error)")
                         await MainActor.run {
