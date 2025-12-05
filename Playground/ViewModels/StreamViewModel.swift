@@ -495,9 +495,10 @@ class StreamViewModel: ObservableObject {
 
     let deepgramAPIKey = "Token 501cb84346fc277c0f488b845abccbe9d36ca347"
     @Published var deepgramText = ""
+    @Published var deepgramSpeakerSegments: [DeepgramSpeakerSegment] = []
 
     private lazy var socket: Starscream.WebSocket = {
-        let url = URL(string: "wss://api.deepgram.com/v1/listen?encoding=linear16&sample_rate=16000&channels=1&model=nova&smart_format=true&filler_words=true")!
+        let url = URL(string: "wss://api.deepgram.com/v1/listen?encoding=linear16&sample_rate=16000&channels=1&model=nova&smart_format=true&filler_words=true&diarize=true")!
         var urlRequest = URLRequest(url: url)
         urlRequest.setValue(deepgramAPIKey, forHTTPHeaderField: "Authorization")
         return WebSocket(request: urlRequest)
@@ -596,4 +597,144 @@ extension StreamViewModel: WebSocketDelegate
 
 @globalActor actor WebSocketActor {
     static let shared = WebSocketActor()
+}
+
+// MARK: - Deepgram Response Models
+
+/// Complete response from Deepgram WebSocket API
+struct DeepgramResponse: Codable {
+    let type: String
+    let channelIndex: [Int]?
+    let duration: Double?
+    let start: Double?
+    let isFinal: Bool
+    let speechFinal: Bool?
+    let channel: Channel
+    let metadata: Metadata?
+    let fromFinalize: Bool?
+
+    struct Channel: Codable {
+        let alternatives: [Alternative]
+    }
+
+    struct Alternative: Codable {
+        let transcript: String
+        let confidence: Double
+        let words: [Word]
+    }
+
+    struct Word: Codable {
+        let word: String
+        let start: Double
+        let end: Double
+        let confidence: Double
+        let speaker: Int?
+        let punctuatedWord: String
+    }
+
+    struct Metadata: Codable {
+        let requestId: String
+        let modelInfo: [String: ModelInfo]?
+        let modelUuid: String?
+
+        struct ModelInfo: Codable {
+            let name: String
+            let version: String
+            let arch: String
+        }
+    }
+}
+
+// MARK: - Deepgram Speaker Segment
+
+/// Represents a continuous segment of speech from a single speaker
+struct DeepgramSpeakerSegment: Identifiable, Equatable {
+    let id = UUID()
+    let speaker: Int
+    let text: String
+    let startTime: Double
+    let endTime: Double
+    let words: [DeepgramWord]
+    let confidence: Double
+
+    static func == (lhs: DeepgramSpeakerSegment, rhs: DeepgramSpeakerSegment) -> Bool {
+        lhs.id == rhs.id
+    }
+}
+
+/// Simplified word representation for UI display
+struct DeepgramWord: Identifiable {
+    let id = UUID()
+    let word: String
+    let punctuatedWord: String
+    let start: Double
+    let end: Double
+    let confidence: Double
+    let speaker: Int?
+
+    init(from word: DeepgramResponse.Word) {
+        self.word = word.word
+        self.punctuatedWord = word.punctuatedWord
+        self.start = word.start
+        self.end = word.end
+        self.confidence = word.confidence
+        self.speaker = word.speaker
+    }
+}
+
+// MARK: - Speaker Grouping Helper
+
+extension Array where Element == DeepgramResponse.Word {
+    /// Groups consecutive words by speaker into speaker segments
+    func groupBySpeaker() -> [DeepgramSpeakerSegment] {
+        guard !isEmpty else { return [] }
+
+        var segments: [DeepgramSpeakerSegment] = []
+        var currentSpeaker: Int?
+        var currentWords: [DeepgramWord] = []
+        var currentText: [String] = []
+
+        for word in self {
+            let speaker = word.speaker ?? -1
+
+            // Check if we need to start a new segment
+            if let current = currentSpeaker, current != speaker {
+                // Create segment from accumulated words
+                if !currentWords.isEmpty {
+                    let segment = DeepgramSpeakerSegment(
+                        speaker: current,
+                        text: currentText.joined(separator: " "),
+                        startTime: currentWords.first?.start ?? 0,
+                        endTime: currentWords.last?.end ?? 0,
+                        words: currentWords,
+                        confidence: currentWords.map(\.confidence).reduce(0, +) / Double(currentWords.count)
+                    )
+                    segments.append(segment)
+                }
+
+                // Reset for new speaker
+                currentWords = []
+                currentText = []
+            }
+
+            currentSpeaker = speaker
+            currentWords.append(DeepgramWord(from: word))
+            currentText.append(word.punctuatedWord)
+        }
+
+        // Add final segment
+        if !currentWords.isEmpty, let speaker = currentSpeaker {
+            let segment = DeepgramSpeakerSegment(
+                speaker: speaker,
+                text: currentText.joined(separator: " "),
+                startTime: currentWords.first?.start ?? 0,
+                endTime: currentWords.last?.end ?? 0,
+                words: currentWords,
+                confidence: currentWords.map(\.confidence).reduce(0, +) / Double(currentWords.count)
+            )
+            segments.append(segment)
+        }
+
+        return segments
+    }
 }
