@@ -577,12 +577,27 @@ extension StreamViewModel: WebSocketDelegate
         switch event {
         case .text(let text):
             let jsonData = Data(text.utf8)
+
+            // First, check the response type
+            guard let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
+                  let type = json["type"] as? String else {
+                return
+            }
+
+            // Only process "Results" type responses, ignore "Metadata" and others
+            guard type == "Results" else {
+                print("Ignoring Deepgram response type: \(type)")
+                return
+            }
+
             do {
                 let response = try jsonDecoder.decode(DeepgramResponse.self, from: jsonData)
                 let transcript = response.channel.alternatives.first!.transcript
 
                 if response.isFinal && !transcript.isEmpty {
-                    deepgramText += " " + transcript
+                    Task { @MainActor in
+                        self.deepgramText += " " + transcript
+                    }
 
                     // Parse and accumulate speaker segments
                     if let words = response.channel.alternatives.first?.words, !words.isEmpty {
@@ -593,12 +608,16 @@ extension StreamViewModel: WebSocketDelegate
                     }
                 }
             } catch {
-                deepgramText += "\n\nUnexpected response: \(text)\n\n"
+                print("Failed to decode Deepgram Results response: \(error)")
             }
         case .error(let error):
-            deepgramText += "\n\nError: \(String(describing: error))\n\n"
+            Task { @MainActor in
+                self.deepgramText += "\n\nError: \(String(describing: error))\n\n"
+            }
         default:
-            deepgramText += "\n\nUnknown Event: \(event)\n\n"
+            Task { @MainActor in
+                self.deepgramText += "\n\nUnknown Event: \(event)\n\n"
+            }
             break
         }
     }
@@ -622,6 +641,36 @@ struct DeepgramResponse: Codable {
     let channel: Channel
     let metadata: Metadata?
     let fromFinalize: Bool?
+
+    // Custom CodingKeys to handle snake_case conversion
+    enum CodingKeys: String, CodingKey {
+        case type
+        case channelIndex = "channel_index"
+        case duration
+        case start
+        case isFinal = "is_final"
+        case speechFinal = "speech_final"
+        case channel
+        case metadata
+        case fromFinalize = "from_finalize"
+    }
+
+    // Custom decoder that handles metadata failures gracefully
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        type = try container.decode(String.self, forKey: .type)
+        channelIndex = try? container.decode([Int].self, forKey: .channelIndex)
+        duration = try? container.decode(Double.self, forKey: .duration)
+        start = try? container.decode(Double.self, forKey: .start)
+        isFinal = try container.decode(Bool.self, forKey: .isFinal)
+        speechFinal = try? container.decode(Bool.self, forKey: .speechFinal)
+        channel = try container.decode(Channel.self, forKey: .channel)
+        fromFinalize = try? container.decode(Bool.self, forKey: .fromFinalize)
+
+        // Try to decode metadata, but if it fails, just set it to nil
+        metadata = try? container.decode(Metadata.self, forKey: .metadata)
+    }
 
     struct Channel: Codable {
         let alternatives: [Alternative]
