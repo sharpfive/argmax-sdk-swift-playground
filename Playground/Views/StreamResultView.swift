@@ -166,12 +166,15 @@ struct StreamResultView: View {
             if selectedMode == .diarize && !streamViewModel.deepgramSpeakerSegments.isEmpty {
                 // Speaker display
                 ScrollView {
-                    ForEach(Array(streamViewModel.deepgramSpeakerSegments.enumerated()), id: \.element.id) { index, segment in
-                        SpeakerMessageView(
-                            segment: segment,
-                            previousSpeaker: index > 0 ? streamViewModel.deepgramSpeakerSegments[index - 1].speaker : nil
-                        )
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(streamViewModel.deepgramSpeakerSegments.enumerated()), id: \.element.id) { index, segment in
+                            SpeakerMessageView(
+                                segment: segment,
+                                previousSpeaker: index > 0 ? streamViewModel.deepgramSpeakerSegments[index - 1].speaker : nil
+                            )
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 // Transcription display - show WhisperKit or Deepgram results

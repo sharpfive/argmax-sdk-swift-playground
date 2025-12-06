@@ -230,7 +230,9 @@ class StreamViewModel: ObservableObject {
             Logging.error("Failed to start live activity: \(error)")
         }
         #endif
-        
+
+        let localIsDeepgramMode = self.isDeepgramMode
+
         // Start all streams concurrently
         for src in activeStreamSrc {
             let task = Task.detached {
@@ -251,16 +253,19 @@ class StreamViewModel: ObservableObject {
                     ) { [weak self] audioData in
                         if let self, self.isDeepgramMode {
                             await self.updateDeepgram(with: audioData)
-                            return
                         }
                         if let src = src as? ArgmaxSource {
                             await self?.updateAudioMetrics(for: src, audioData: audioData)
                         }
                     }
 
+                    if localIsDeepgramMode {
+                        return
+                    }
+
                     // Consume transcription results
                     for try await result in try await transcriber.startTranscription(for: src) {
-                        if self.isDeepgramMode == true {
+                        if localIsDeepgramMode == true {
                             return
                         }
                         await self.handleResult(result, for: src.id)
