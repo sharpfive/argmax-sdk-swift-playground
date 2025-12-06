@@ -642,17 +642,17 @@ struct DeepgramResponse: Codable {
     let metadata: Metadata?
     let fromFinalize: Bool?
 
-    // Custom CodingKeys to handle snake_case conversion
+    // CodingKeys - let convertFromSnakeCase handle the mapping
     enum CodingKeys: String, CodingKey {
         case type
-        case channelIndex = "channel_index"
+        case channelIndex
         case duration
         case start
-        case isFinal = "is_final"
-        case speechFinal = "speech_final"
+        case isFinal
+        case speechFinal
         case channel
         case metadata
-        case fromFinalize = "from_finalize"
+        case fromFinalize
     }
 
     // Custom decoder that handles metadata failures gracefully
@@ -663,7 +663,7 @@ struct DeepgramResponse: Codable {
         channelIndex = try? container.decode([Int].self, forKey: .channelIndex)
         duration = try? container.decode(Double.self, forKey: .duration)
         start = try? container.decode(Double.self, forKey: .start)
-        isFinal = try container.decode(Bool.self, forKey: .isFinal)
+        isFinal = (try? container.decode(Bool.self, forKey: .isFinal)) ?? false
         speechFinal = try? container.decode(Bool.self, forKey: .speechFinal)
         channel = try container.decode(Channel.self, forKey: .channel)
         fromFinalize = try? container.decode(Bool.self, forKey: .fromFinalize)
