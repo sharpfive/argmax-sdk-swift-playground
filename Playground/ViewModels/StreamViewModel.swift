@@ -573,7 +573,7 @@ extension StreamViewModel: WebSocketDelegate
         event: Starscream.WebSocketEvent,
         client: any Starscream.WebSocketClient
     ) {
-        print("aiai: didReceive \(event)")
+        print("didReceive: \(event)")
         switch event {
         case .text(let text):
             let jsonData = Data(text.utf8)
@@ -581,24 +581,22 @@ extension StreamViewModel: WebSocketDelegate
             // First, check the response type
             guard let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
                   let type = json["type"] as? String else {
-                print("aiai: serialization failed")
+                print("didReceive: serialization failed")
                 return
             }
 
             // Only process "Results" type responses, ignore "Metadata" and others
             guard type == "Results" else {
-                print("aiai Ignoring Deepgram response type: \(type)")
+                print("didReceive: Ignoring Deepgram response type: \(type)")
                 return
             }
 
             do {
                 let response = try jsonDecoder.decode(DeepgramResponse.self, from: jsonData)
                 let transcript = response.channel.alternatives.first!.transcript
-                print("aiai decoded - isFinal: \(response.isFinal), transcript: '\(transcript)', isEmpty: \(transcript.isEmpty)")
+                print("didReceive: decoded - isFinal: \(response.isFinal), transcript: '\(transcript)', isEmpty: \(transcript.isEmpty)")
 
                 if response.isFinal && !transcript.isEmpty {
-                    print("aiai updating StreamResult")
-
                     // Update StreamResult with Deepgram response
                     Task { @MainActor in
                         self.updateStreamResult(sourceId: "device-deepgram") { oldResult in
@@ -633,24 +631,24 @@ extension StreamViewModel: WebSocketDelegate
                     // Parse and accumulate speaker segments
                     if let words = response.channel.alternatives.first?.words, !words.isEmpty {
                         let speakerSegments = words.groupBySpeaker()
-                        print("aiai updating deepramSpeakerSegments")
 
                         Task { @MainActor in
                             self.deepgramSpeakerSegments.append(contentsOf: speakerSegments)
                         }
                     }
                 } else {
-                    print("aiai empty Results")
+                    print("didReceive: empty Results")
                 }
             } catch {
-                print("aiai Failed to decode Deepgram Results response: \(error)")
+                print("didReceive: Failed to decode Deepgram Results response: \(error)")
             }
         case .error(let error):
+
             Task { @MainActor in
                 self.deepgramText += "\n\nError: \(String(describing: error))\n\n"
             }
         default:
-            print("aiai unknown event")
+            print("didReceive: unknown event")
             Task { @MainActor in
                 self.deepgramText += "\n\nUnknown Event: \(event)\n\n"
             }
