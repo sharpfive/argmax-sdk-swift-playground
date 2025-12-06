@@ -675,7 +675,7 @@ struct ContentView: View {
     var transcriptionView: some View {
         Group {
             if isStreamMode {
-                StreamResultView()
+                StreamResultView(selectedMode: $selectedMode)
             } else {
                 TranscribeResultView(
                     selectedMode: $selectedMode,

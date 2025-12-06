@@ -155,31 +155,15 @@ struct StreamResultLine: View {
 /// - Respects timestamp display preferences via `@AppStorage`
 /// - Adapts to silence threshold settings for audio visualization
 
-enum StreamDisplayMode: String, CaseIterable {
-    case transcription = "Transcription"
-    case speakers = "Speakers"
-}
-
 struct StreamResultView: View {
+    @Binding var selectedMode: ContentView.TabMode
     @EnvironmentObject var streamViewModel: StreamViewModel
     @AppStorage("enableTimestamps") private var enableTimestamps: Bool = true
-    @State private var displayMode: StreamDisplayMode = .transcription
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Mode picker - show when speaker segments are available
-            if !streamViewModel.deepgramSpeakerSegments.isEmpty {
-                Picker("Display Mode", selection: $displayMode) {
-                    ForEach(StreamDisplayMode.allCases, id: \.self) { mode in
-                        Text(mode.rawValue)
-                    }
-                }
-                .pickerStyle(SegmentedPickerStyle())
-                .padding(.horizontal)
-            }
-
             // Display based on selected mode
-            if displayMode == .speakers && !streamViewModel.deepgramSpeakerSegments.isEmpty {
+            if selectedMode == .diarize && !streamViewModel.deepgramSpeakerSegments.isEmpty {
                 // Speaker display
                 ScrollView {
                     ForEach(Array(streamViewModel.deepgramSpeakerSegments.enumerated()), id: \.element.id) { index, segment in
@@ -357,7 +341,7 @@ struct SpeakerMessageView: View {
     streamViewModel.systemResult = result2
     #endif
     
-    return StreamResultView()
+    return StreamResultView(selectedMode: .constant(.transcription))
     .environmentObject(streamViewModel)
     #if os(macOS)
     .environmentObject(processDiscoverer)
