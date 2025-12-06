@@ -165,6 +165,8 @@ class StreamViewModel: ObservableObject {
         Task { @MainActor in
             deviceResult = nil
             systemResult = nil
+            deepgramText = ""
+            deepgramSpeakerSegments = []
         }
     }
     
@@ -581,6 +583,14 @@ extension StreamViewModel: WebSocketDelegate
 
                 if response.isFinal && !transcript.isEmpty {
                     deepgramText += " " + transcript
+
+                    // Parse and accumulate speaker segments
+                    if let words = response.channel.alternatives.first?.words, !words.isEmpty {
+                        let speakerSegments = words.groupBySpeaker()
+                        Task { @MainActor in
+                            self.deepgramSpeakerSegments.append(contentsOf: speakerSegments)
+                        }
+                    }
                 }
             } catch {
                 deepgramText += "\n\nUnexpected response: \(text)\n\n"
@@ -738,3 +748,4 @@ extension Array where Element == DeepgramResponse.Word {
         return segments
     }
 }
+

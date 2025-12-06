@@ -154,41 +154,122 @@ struct StreamResultLine: View {
 ///
 /// - Respects timestamp display preferences via `@AppStorage`
 /// - Adapts to silence threshold settings for audio visualization
+
+enum StreamDisplayMode: String, CaseIterable {
+    case transcription = "Transcription"
+    case speakers = "Speakers"
+}
+
 struct StreamResultView: View {
     @EnvironmentObject var streamViewModel: StreamViewModel
     @AppStorage("enableTimestamps") private var enableTimestamps: Bool = true
+    @State private var displayMode: StreamDisplayMode = .transcription
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Show Deepgram text if available
-            if !streamViewModel.deepgramText.isEmpty {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Deepgram Transcription")
-                            .font(.title3)
-                            .fontWeight(.bold)
-                            .padding(.bottom, 4)
-
-                        Text(streamViewModel.deepgramText)
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
+            // Mode picker - show when speaker segments are available
+            if !streamViewModel.deepgramSpeakerSegments.isEmpty {
+                Picker("Display Mode", selection: $displayMode) {
+                    ForEach(StreamDisplayMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                // Show WhisperKit results
-                if let device = streamViewModel.deviceResult {
-                    StreamResultLine(result: device)
+                .pickerStyle(SegmentedPickerStyle())
+                .padding(.horizontal)
+            }
+
+            // Display based on selected mode
+            if displayMode == .speakers && !streamViewModel.deepgramSpeakerSegments.isEmpty {
+                // Speaker display
+                ScrollView {
+                    ForEach(Array(streamViewModel.deepgramSpeakerSegments.enumerated()), id: \.element.id) { index, segment in
+                        SpeakerMessageView(
+                            segment: segment,
+                            previousSpeaker: index > 0 ? streamViewModel.deepgramSpeakerSegments[index - 1].speaker : nil
+                        )
+                    }
                 }
-                if let system = streamViewModel.systemResult {
-                    StreamResultLine(result: system)
+            } else {
+                // Transcription display
+                if !streamViewModel.deepgramText.isEmpty {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Deepgram Transcription")
+                                .font(.title3)
+                                .fontWeight(.bold)
+                                .padding(.bottom, 4)
+
+                            Text(streamViewModel.deepgramText)
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    // Show WhisperKit results
+                    if let device = streamViewModel.deviceResult {
+                        StreamResultLine(result: device)
+                    }
+                    if let system = streamViewModel.systemResult {
+                        StreamResultLine(result: system)
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity) // Ensure the root VStack fills all space
         .textSelection(.enabled)
         .padding()
+    }
+}
+
+// MARK: - Speaker Message View
+
+struct SpeakerMessageView: View {
+    let segment: DeepgramSpeakerSegment
+    let previousSpeaker: Int?
+
+    private var showHeader: Bool {
+        guard let prev = previousSpeaker else { return true }
+        return prev != segment.speaker
+    }
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                if showHeader {
+                    Text(speakerName)
+                        .font(.caption)
+                        .foregroundColor(.gray)
+                }
+
+                Text(segment.text)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .padding(10)
+                    .background(speakerColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 2)
+    }
+
+    private var speakerName: String {
+        return "Speaker \(segment.speaker)"
+    }
+
+    private var speakerColor: Color {
+        let id = segment.speaker
+        if id == 0 {
+            return Color(hex: "3936DA")
+        }
+        let colors: [Color] = [
+            Color(hex: "A8C887"),
+            Color(hex: "DD5F2F"),
+            Color(hex: "F0C148"),
+        ]
+        return colors[abs(id) % colors.count]
     }
 }
 

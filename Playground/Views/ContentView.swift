@@ -1188,7 +1188,7 @@ struct ContentView: View {
             HStack {
                 Picker("", selection: $selectedMode) {
                     ForEach(TabMode.allCases, id: \.self) { mode in
-                        if isStreamMode && mode == .diarize {
+                        if isStreamMode && !isDeepgramMode && mode == .diarize {
                             Text("\(mode.rawValue) (Not Available)")
                                 .foregroundColor(.gray)
                         } else {
@@ -1198,20 +1198,20 @@ struct ContentView: View {
                 }
                 .pickerStyle(SegmentedPickerStyle())
                 .onChange(of: isStreamMode) { _, newValue in
-                    if newValue && selectedMode == .diarize {
+                    if newValue && !isDeepgramMode && selectedMode == .diarize {
                         selectedMode = .transcription
                     }
                 }
                 .onChange(of: selectedMode) { _, newValue in
-                    if isStreamMode && newValue == .diarize {
+                    if isStreamMode && !isDeepgramMode && newValue == .diarize {
                         selectedMode = .transcription
                     }
                 }
             }
             .padding(.horizontal)
 
-            if isStreamMode {
-                Text("Speaker diarization coming soon to stream mode")
+            if isStreamMode && !isDeepgramMode {
+                Text("Speaker diarization available with Deepgram in stream mode")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .padding(.horizontal)
