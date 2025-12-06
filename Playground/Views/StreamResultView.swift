@@ -174,30 +174,12 @@ struct StreamResultView: View {
                     }
                 }
             } else {
-                // Transcription display
-                if !streamViewModel.deepgramText.isEmpty {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Deepgram Transcription")
-                                .font(.title3)
-                                .fontWeight(.bold)
-                                .padding(.bottom, 4)
-
-                            Text(streamViewModel.deepgramText)
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    // Show WhisperKit results
-                    if let device = streamViewModel.deviceResult {
-                        StreamResultLine(result: device)
-                    }
-                    if let system = streamViewModel.systemResult {
-                        StreamResultLine(result: system)
-                    }
+                // Transcription display - show WhisperKit or Deepgram results
+                if let device = streamViewModel.deviceResult {
+                    StreamResultLine(result: device)
+                }
+                if let system = streamViewModel.systemResult {
+                    StreamResultLine(result: system)
                 }
             }
         }

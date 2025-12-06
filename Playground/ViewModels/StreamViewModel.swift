@@ -597,9 +597,37 @@ extension StreamViewModel: WebSocketDelegate
                 print("aiai decoded - isFinal: \(response.isFinal), transcript: '\(transcript)', isEmpty: \(transcript.isEmpty)")
 
                 if response.isFinal && !transcript.isEmpty {
-                    print("aiai updating deepgramText")
+                    print("aiai updating StreamResult")
+
+                    // Update StreamResult with Deepgram response
                     Task { @MainActor in
-                        self.deepgramText += " " + transcript
+                        self.updateStreamResult(sourceId: "device-deepgram") { oldResult in
+                            var newResult = oldResult
+
+                            // Convert Deepgram response to TranscriptionSegment
+                            let wordTimings: [WordTiming]? = response.channel.alternatives.first?.words.map { word in
+                                WordTiming(
+                                    word: word.punctuatedWord,
+                                    tokens: [],
+                                    start: Float(word.start),
+                                    end: Float(word.end),
+                                    probability: Float(word.confidence)
+                                )
+                            }
+
+                            let segment = TranscriptionSegment(
+                                text: transcript,
+                                words: wordTimings
+                            )
+
+                            newResult.confirmedSegments.append(segment)
+
+                            if let duration = response.duration, let start = response.start {
+                                newResult.streamEndSeconds = Float(start + duration)
+                            }
+
+                            return newResult
+                        }
                     }
 
                     // Parse and accumulate speaker segments
@@ -610,8 +638,6 @@ extension StreamViewModel: WebSocketDelegate
                         Task { @MainActor in
                             self.deepgramSpeakerSegments.append(contentsOf: speakerSegments)
                         }
-                    } else {
-                        print("aiai no words in Deepgram response")
                     }
                 } else {
                     print("aiai empty Results")
