@@ -2096,7 +2096,6 @@ struct ContentView: View {
 
     func streamDeepgram() {
         resetState()
-        transcribeViewModel.setupDeepgram()
     }
 
     func toggleRecording() {

@@ -4,7 +4,6 @@ import ArgmaxSDK
 import Argmax
 import WhisperKit
 import AVFoundation
-import Starscream
 
 /// An `ObservableObject` that manages the state and logic for file-based and recorded audio transcription.
 /// This view model acts as the interface between SwiftUI views and the underlying transcription services
@@ -727,56 +726,4 @@ class TranscribeViewModel: ObservableObject {
                 return Color(hex: "737066")
         }
     }
-
-    // MARK: Deepgram
-    private let jsonDecoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return decoder
-    }()
-
-    let deepgramAPIKey = "Token 501cb84346fc277c0f488b845abccbe9d36ca347"
-    var deepgramText = "" {
-        didSet {
-            self.currentText = deepgramText
-        }
-    }
-
-    private lazy var socket: Starscream.WebSocket = {
-        let url = URL(string: "wss://api.deepgram.com/v1/listen?encoding=linear16&sample_rate=48000&channels=1&model=nova&smart_format=true&filler_words=true")!
-        var urlRequest = URLRequest(url: url)
-        urlRequest.setValue(deepgramAPIKey, forHTTPHeaderField: "Authorization")
-        return WebSocket(request: urlRequest)
-    }()
-
-    func setupDeepgram() {
-        socket.delegate = self
-        socket.connect()
-    }
-}
-
-extension TranscribeViewModel: WebSocketDelegate
-{
-    func didReceive(
-        event: Starscream.WebSocketEvent,
-        client: any Starscream.WebSocketClient
-    ) {
-        switch event {
-        case .text(let text):
-            let jsonData = Data(text.utf8)
-            let response = try! jsonDecoder.decode(DeepgramResponse.self, from: jsonData)
-            let transcript = response.channel.alternatives.first!.transcript
-
-            if response.isFinal && !transcript.isEmpty {
-                print("Transcript: \(transcript)")
-                deepgramText += " " + transcript
-            }
-        case .error(let error):
-            print(error ?? "")
-        default:
-            break
-        }
-    }
-
-    
 }
