@@ -162,7 +162,6 @@ class StreamViewModel: ObservableObject {
         Task { @MainActor in
             deviceResult = nil
             systemResult = nil
-            deepgramText = ""
             deepgramSpeakerSegments = []
         }
     }
@@ -498,7 +497,6 @@ class StreamViewModel: ObservableObject {
     }()
 
     let deepgramAPIKey = "Token 501cb84346fc277c0f488b845abccbe9d36ca347"
-    @Published var deepgramText = ""
     @Published var deepgramSpeakerSegments: [DeepgramSpeakerSegment] = []
 
     private lazy var socket: Starscream.WebSocket = {
@@ -645,15 +643,9 @@ extension StreamViewModel: WebSocketDelegate
                 print("didReceive: Failed to decode Deepgram Results response: \(error)")
             }
         case .error(let error):
-
-            Task { @MainActor in
-                self.deepgramText += "\n\nError: \(String(describing: error))\n\n"
-            }
+            print("didReceive: error \(String(describing: error))")
         default:
             print("didReceive: unknown event")
-            Task { @MainActor in
-                self.deepgramText += "\n\nUnknown Event: \(event)\n\n"
-            }
             break
         }
     }
