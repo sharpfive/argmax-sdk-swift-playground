@@ -6,8 +6,6 @@ import WhisperKit
 import CoreAudio
 import Starscream
 
-import AVFAudio
-
 #if os(iOS)
 import ActivityKit
 #endif
@@ -101,7 +99,6 @@ class StreamViewModel: ObservableObject {
         }
         // Set up stream 2 from selected process(macOS only)
         if let processTapper = audioProcessDiscoverer.processTapper {
-//            print(processTapper.au)
             // Validate the selected process is still running before creating stream
             let selectedProcess = audioProcessDiscoverer.selectedProcessForStream
             if selectedProcess != .noAudio {
